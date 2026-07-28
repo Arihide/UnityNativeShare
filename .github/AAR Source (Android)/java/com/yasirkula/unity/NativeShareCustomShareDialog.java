@@ -212,7 +212,9 @@ public class NativeShareCustomShareDialog extends DialogFragment
 		NativeShare.shareResultReceiver.OnShareCompleted( 1, selectedShareTargetStr ); // 1: Shared
 		sentShareResult = true;
 
-		shareIntent.setFlags( Intent.FLAG_ACTIVITY_NEW_TASK );
+		// Must be addFlags, not setFlags: setFlags would discard the FLAG_GRANT_READ_URI_PERMISSION that
+		// CreateIntentFromBundle set, leaving the target app unable to read the shared files
+		shareIntent.addFlags( Intent.FLAG_ACTIVITY_NEW_TASK );
 		shareIntent.setComponent( shareTarget );
 
 		startActivity( shareIntent );

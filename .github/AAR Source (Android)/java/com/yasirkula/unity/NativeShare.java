@@ -2,6 +2,7 @@ package com.yasirkula.unity;
 
 import android.app.Activity;
 import android.app.Fragment;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -207,7 +208,24 @@ public class NativeShare
 			intent.putExtra( Intent.EXTRA_TITLE, title );
 
 		intent.setType( mime );
-		intent.setFlags( Intent.FLAG_GRANT_READ_URI_PERMISSION );
+		intent.addFlags( Intent.FLAG_GRANT_READ_URI_PERMISSION );
+
+		// FLAG_GRANT_READ_URI_PERMISSION alone only covers the Intent's data Uri, not the Uris stored in EXTRA_STREAM.
+		// The platform normally compensates for this in Intent.migrateExtraStreamToClipData but that fallback isn't
+		// reliable anymore: on Android 15 (API 35) the receiving app ends up without read access and silently drops the
+		// attachment (e.g. X posts the text but not the image). It also matters for Intent.createChooser, which only
+		// forwards the grant flags to the chooser Intent when the target Intent already has a ClipData (see its
+		// "Migrate any clip data and flags from target" block), so the ClipData has to exist before the chooser is built.
+		// Mirrors what Intent.migrateExtraStreamToClipData would have built.
+		if( fileUris.size() > 0 )
+		{
+			CharSequence clipText = text.length() > 0 ? text : null;
+			ClipData clipData = new ClipData( null, new String[] { mime }, new ClipData.Item( clipText, null, null, fileUris.get( 0 ) ) );
+			for( int i = 1; i < fileUris.size(); i++ )
+				clipData.addItem( new ClipData.Item( fileUris.get( i ) ) );
+
+			intent.setClipData( clipData );
+		}
 
 		if( targetPackages.size() == 1 )
 		{

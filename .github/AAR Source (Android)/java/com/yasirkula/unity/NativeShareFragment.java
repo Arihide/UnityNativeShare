@@ -46,7 +46,10 @@ public class NativeShareFragment extends Fragment
 			final Intent shareIntent = NativeShare.CreateIntentFromBundle( getActivity(), getArguments(), fileUris );
 			final String title = getArguments().getString( NativeShareFragment.TITLE_ID );
 
-			shareIntent.setFlags( Intent.FLAG_ACTIVITY_NEW_TASK );
+			// Must be addFlags, not setFlags: setFlags would discard the FLAG_GRANT_READ_URI_PERMISSION that
+			// CreateIntentFromBundle set, and Intent.createChooser only forwards the grant flags to the chooser
+			// Intent when they're still present on the target Intent
+			shareIntent.addFlags( Intent.FLAG_ACTIVITY_NEW_TASK );
 
 			try
 			{
@@ -56,8 +59,10 @@ public class NativeShareFragment extends Fragment
 				else
 					chooserIntent = Intent.createChooser( shareIntent, title, NativeShareBroadcastListener.Initialize( getActivity() ) );
 
+				// Query shareIntent, not chooserIntent: chooserIntent resolves to the system's share sheet only, so the
+				// share targets themselves would never be granted access to the files
 				if( fileUris.size() > 0 )
-					NativeShare.GrantURIPermissionsToShareIntentTargets( getActivity(), getActivity().getPackageManager().queryIntentActivities( chooserIntent, PackageManager.MATCH_DEFAULT_ONLY ), fileUris );
+					NativeShare.GrantURIPermissionsToShareIntentTargets( getActivity(), getActivity().getPackageManager().queryIntentActivities( shareIntent, PackageManager.MATCH_DEFAULT_ONLY ), fileUris );
 
 				startActivityForResult( chooserIntent, SHARE_RESULT_CODE );
 			}
